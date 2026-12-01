@@ -218,7 +218,11 @@ sekarang bisa dibuka **semua role dengan token valid**, tidak hanya admin.
 | Role lain | Hanya akun `active`, field terbatas (`accountId`, `employeeId`, `name`, `roleCode`, `position`, `status`; tanpa `username` dan `email`), filter `?search=` |
 | Tanpa token / token salah | `401 INVALID_TOKEN` |
 
-`POST /accounts` dan `PUT /accounts/{accountId}`## Update (2026-11-30): aturan bisnis dan jejak audit -- v0.7.0 (Minggu 9)
+`POST /accounts` dan `PUT /accounts/{accountId}` tetap hanya untuk `COO`/`CTO`/`ADMIN`.
+Perubahan ini melonggarkan akses sehingga **tidak memecah kompatibilitas**. Catatan:
+sebelum v0.6.0, `GET /accounts` ada di kontrak tetapi belum diimplementasikan di demo server.
+
+## Update (2026-11-30): aturan bisnis dan jejak audit -- v0.7.0 (Minggu 9)
 
 Perubahan ini menindaklanjuti temuan saat menyiapkan uji aturan bisnis: server menerima
 `roleCode` apa pun (mis. `SUPERUSER`) dan `status` apa pun, serta belum ada catatan audit.
@@ -284,8 +288,3 @@ Server demo F-1 versi ini sudah berjalan di hosting dan dapat dipakai kelompok l
 - Login: `POST {Base URL}/auth/login` dengan `{"emailOrUsername":"super.admin","password":"Password123!"}`, lalu pakai `accessToken` sebagai Bearer token.
 - Catatan: container gratis tidur setelah 15 menit tanpa request (request pertama bisa ~1 menit); data in-memory kembali ke seed saat tidur/restart.
 - Deploy ulang otomatis/manual dari branch `main`; kuota gratis terbatas, jadi pastikan kode final sebelum deploy.
-i nilai demo di `.env.example`) |
-| Port | otomatis dari `PORT` yang disediakan hosting |
-
-Catatan: data in-memory (hilang saat server restart/tidur); semua password akun seed adalah
-data demo `Password123!`. Jangan dipakai sebagai layanan produksi.
