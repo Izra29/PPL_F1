@@ -31,6 +31,17 @@
 // role dengan token valid (non-admin hanya melihat akun active dengan field terbatas),
 // atas permintaan kelompok lain untuk memilih peserta rapat dan PIC.
 //
+// Update v0.7.0 (2026-11-30, Minggu 9): jejak audit dan validasi aturan bisnis.
+//  - Setiap pembuatan akun dan perubahan status/peran dicatat ke berkas audit
+//    (JSON Lines, hanya ditambah) yang TETAP ADA setelah server dijalankan ulang.
+//    Lokasi: AUDIT_FILE (bawaan data/audit-log.jsonl).
+//  - Catatan ditulis SEBELUM perubahan diterapkan; bila penulisan audit gagal,
+//    perubahan dibatalkan (500 AUDIT_WRITE_FAILED), jadi tidak ada perubahan tanpa audit.
+//  - GET /audit/events hanya untuk COO/CTO/ADMIN; ubah/hapus audit ditolak.
+//  - Idempotency-Key pada POST /accounts mencegah akun ganda saat permintaan diulang.
+//  - Validasi baru: roleCode harus salah satu dari 11 kode, status harus active/inactive/locked.
+//  - X-Request-Id dikembalikan di setiap respons dan dicatat sebagai correlationId.
+//
 // Jalankan: node demo/local-server.js
 // Server berjalan di http://127.0.0.1:4100
 
@@ -94,6 +105,57 @@ function sendJson(res, status, body) {
 
 // Role yang boleh membuat/mengubah akun, sesuai openapi.yaml ("Pemanggil bukan COO/CTO/Admin").
 const ACCOUNT_MANAGER_ROLES = ['COO', 'CTO', 'ADMIN'];
+const ROLE_CODES = ['CEO', 'COO', 'CTO', 'CFO', 'ADMIN', 'AM', 'PM', 'EMPLOYEE', 'SPECIALIST', 'TW', 'TL'];
+const ACCOUNT_STATUSES = ['active', 'inactive', 'locked'];
+
+// ---------- Jejak audit (Minggu 9) ----------
+const SERVICE_NAME = 'f1-identitas';
+const SERVICE_VERSION = require('../package.json').version;
+const AUDIT_FILE = process.env.AUDIT_FILE || path.join(__dirname, '../data/audit-log.jsonl');
+// Hanya untuk pengujian terkendali: header X-Simulate-Audit-Failure aktif jika variabel ini 1.
+const FAULT_INJECTION = process.env.ENABLE_FAULT_INJECTION === '1';
+
+fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+const auditEvents = fs.existsSync(AUDIT_FILE)
+  ? fs.readFileSync(AUDIT_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+  : [];
+
+// Menulis satu peristiwa audit ke berkas (sinkron). Melempar galat bila gagal.
+function writeAudit(ctx, e) {
+  if (ctx.simulateAuditFailure) throw new Error('Simulasi kegagalan penulisan audit');
+  const event = {
+    eventId: uuidv7(),
+    sequence: auditEvents.length + 1,
+    timestamp: new Date().toISOString(), // waktu server, UTC
+    actor: ctx.actor ? { accountId: ctx.actor.accountId, roleCode: ctx.actor.roleCode } : null,
+    action: e.action,
+    entityType: 'Account',
+    objectId: e.objectId || null,
+    before: e.before === undefined ? null : e.before,
+    after: e.after === undefined ? null : e.after,
+    outcome: e.outcome, // SUCCESS | DENIED | REPLAYED
+    reason: e.reason || null,
+    correlationId: ctx.requestId,
+    idempotencyKey: ctx.idempotencyKey || null,
+    service: SERVICE_NAME,
+    serviceVersion: SERVICE_VERSION,
+  };
+  fs.appendFileSync(AUDIT_FILE, JSON.stringify(event) + '\n');
+  auditEvents.push(event);
+  return event;
+}
+
+// Pencatatan penolakan: tidak boleh menggagalkan respons penolakan itu sendiri.
+function auditDenied(ctx, action, objectId, reason) {
+  try { writeAudit(ctx, { action, objectId, outcome: 'DENIED', reason }); } catch (e) { /* log keamanan terpisah di produksi */ }
+}
+
+// Kunci idempotensi: "actorId:key" -> respons pertama (hidup selama proses berjalan).
+const idempotencyStore = new Map();
+
+function snapshot(a) {
+  return { employeeId: a.employeeId, username: a.username, roleCode: a.roleCode, status: a.status };
+}
 
 function verifyToken(req) {
   const header = req.headers['authorization'] || '';
@@ -121,6 +183,14 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const segments = url.pathname.split('/').filter(Boolean);
+  const requestId = (req.headers['x-request-id'] || '').toString().slice(0, 100) || uuidv7();
+  res.setHeader('X-Request-Id', requestId);
+  const ctx = {
+    requestId,
+    actor: null,
+    idempotencyKey: (req.headers['idempotency-key'] || '').toString().slice(0, 100) || null,
+    simulateAuditFailure: FAULT_INJECTION && req.headers['x-simulate-audit-failure'] === '1',
+  };
 
   try {
     // POST /auth/login
@@ -180,15 +250,33 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/accounts') {
       const check = verifyToken(req);
       if (!check.ok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: check.reason });
+      ctx.actor = check.payload;
       if (!ACCOUNT_MANAGER_ROLES.includes(check.payload.roleCode)) {
+        auditDenied(ctx, 'ACCOUNT_CREATE', null, 'INSUFFICIENT_PERMISSION');
         return sendJson(res, 403, { code: 'INSUFFICIENT_PERMISSION', message: 'Pemanggil bukan COO/CTO/Admin.' });
+      }
+      // Permintaan ulang dengan Idempotency-Key yang sama: kembalikan hasil pertama, tanpa akun baru.
+      const idemId = ctx.idempotencyKey ? `${check.payload.accountId}:${ctx.idempotencyKey}` : null;
+      if (idemId && idempotencyStore.has(idemId)) {
+        const first = idempotencyStore.get(idemId);
+        try {
+          writeAudit(ctx, { action: 'ACCOUNT_CREATE', objectId: first.body.accountId, outcome: 'REPLAYED', reason: 'IDEMPOTENT_REPLAY' });
+        } catch (e) { /* replay tidak mengubah data */ }
+        res.setHeader('Idempotent-Replay', 'true');
+        return sendJson(res, first.status, first.body);
       }
       const body = await readBody(req);
       if (!body.employeeId || !body.roleCode) {
+        auditDenied(ctx, 'ACCOUNT_CREATE', null, 'REQUIRED_FIELD_MISSING');
         return sendJson(res, 400, { code: 'REQUIRED_FIELD_MISSING', message: 'employeeId dan roleCode wajib diisi.' });
+      }
+      if (!ROLE_CODES.includes(body.roleCode)) {
+        auditDenied(ctx, 'ACCOUNT_CREATE', null, 'INVALID_ROLE_CODE');
+        return sendJson(res, 400, { code: 'INVALID_ROLE_CODE', message: `roleCode harus salah satu dari: ${ROLE_CODES.join(', ')}.` });
       }
       const username = body.username || `pegawai.${accountStore.length + 1}`;
       if (accountStore.some(a => a.username === username)) {
+        auditDenied(ctx, 'ACCOUNT_CREATE', null, 'USERNAME_TAKEN');
         return sendJson(res, 409, { code: 'USERNAME_TAKEN', message: 'Username atau email sudah terdaftar.' });
       }
       const created = {
@@ -201,7 +289,14 @@ const server = http.createServer(async (req, res) => {
         status: 'active',
         createdAt: new Date().toISOString(),
       };
+      // Audit ditulis lebih dulu. Bila gagal, akun tidak dibuat (rollback).
+      try {
+        writeAudit(ctx, { action: 'ACCOUNT_CREATED', objectId: created.accountId, before: null, after: snapshot(created), outcome: 'SUCCESS' });
+      } catch (e) {
+        return sendJson(res, 500, { code: 'AUDIT_WRITE_FAILED', message: 'Perubahan dibatalkan karena catatan audit gagal ditulis.' });
+      }
       accountStore.push(created);
+      if (idemId) idempotencyStore.set(idemId, { status: 201, body: created });
       return sendJson(res, 201, created);
     }
 
@@ -225,15 +320,62 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && segments[0] === 'accounts' && segments[1] && !segments[2]) {
       const check = verifyToken(req);
       if (!check.ok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: check.reason });
+      ctx.actor = check.payload;
       if (!ACCOUNT_MANAGER_ROLES.includes(check.payload.roleCode)) {
+        auditDenied(ctx, 'ACCOUNT_UPDATE', segments[1], 'INSUFFICIENT_PERMISSION');
         return sendJson(res, 403, { code: 'INSUFFICIENT_PERMISSION', message: 'Pemanggil bukan COO/CTO/Admin.' });
       }
       const account = accountStore.find(a => a.accountId === segments[1]);
       if (!account) return sendJson(res, 404, { code: 'ACCOUNT_NOT_FOUND', message: 'accountId tidak ditemukan.' });
       const body = await readBody(req);
-      if (body.status) account.status = body.status;
-      if (body.roleCode) account.roleCode = body.roleCode;
+      if (body.status !== undefined && !ACCOUNT_STATUSES.includes(body.status)) {
+        auditDenied(ctx, 'ACCOUNT_UPDATE', account.accountId, 'INVALID_STATUS');
+        return sendJson(res, 400, { code: 'INVALID_STATUS', message: `status harus salah satu dari: ${ACCOUNT_STATUSES.join(', ')}.` });
+      }
+      if (body.roleCode !== undefined && !ROLE_CODES.includes(body.roleCode)) {
+        auditDenied(ctx, 'ACCOUNT_UPDATE', account.accountId, 'INVALID_ROLE_CODE');
+        return sendJson(res, 400, { code: 'INVALID_ROLE_CODE', message: `roleCode harus salah satu dari: ${ROLE_CODES.join(', ')}.` });
+      }
+      const before = {};
+      const after = {};
+      if (body.status !== undefined && body.status !== account.status) { before.status = account.status; after.status = body.status; }
+      if (body.roleCode !== undefined && body.roleCode !== account.roleCode) { before.roleCode = account.roleCode; after.roleCode = body.roleCode; }
+      if (Object.keys(after).length === 0) {
+        // Tidak ada perubahan nyata: permintaan ulang aman, tidak ada catatan perubahan.
+        return sendJson(res, 200, account);
+      }
+      const action = after.status && after.roleCode ? 'ACCOUNT_UPDATED' : after.status ? 'ACCOUNT_STATUS_CHANGED' : 'ACCOUNT_ROLE_CHANGED';
+      try {
+        writeAudit(ctx, { action, objectId: account.accountId, before, after, outcome: 'SUCCESS' });
+      } catch (e) {
+        return sendJson(res, 500, { code: 'AUDIT_WRITE_FAILED', message: 'Perubahan dibatalkan karena catatan audit gagal ditulis.' });
+      }
+      Object.assign(account, after);
       return sendJson(res, 200, account);
+    }
+
+    // GET /audit/events — hanya COO/CTO/ADMIN. Ubah/hapus audit tidak didukung.
+    if (segments[0] === 'audit' && segments[1] === 'events') {
+      const check = verifyToken(req);
+      if (!check.ok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: check.reason });
+      if (!ACCOUNT_MANAGER_ROLES.includes(check.payload.roleCode)) {
+        return sendJson(res, 403, { code: 'INSUFFICIENT_PERMISSION', message: 'Hanya COO/CTO/Admin yang boleh membaca atau mengakses jejak audit.' });
+      }
+      if (req.method !== 'GET' || segments.length > 2) {
+        res.setHeader('Allow', 'GET');
+        return sendJson(res, 405, { code: 'AUDIT_IMMUTABLE', message: 'Jejak audit hanya bisa dibaca; tidak boleh diubah atau dihapus.' });
+      }
+      const q = url.searchParams;
+      let list = auditEvents;
+      if (q.get('objectId')) list = list.filter(e => e.objectId === q.get('objectId'));
+      if (q.get('action')) list = list.filter(e => e.action === q.get('action'));
+      if (q.get('outcome')) list = list.filter(e => e.outcome === q.get('outcome'));
+      if (q.get('actorId')) list = list.filter(e => e.actor && e.actor.accountId === q.get('actorId'));
+      if (q.get('correlationId')) list = list.filter(e => e.correlationId === q.get('correlationId'));
+      const total = list.length;
+      const limit = Math.min(Math.max(Number(q.get('limit')) || 100, 1), 500);
+      const ordered = q.get('order') === 'desc' ? [...list].reverse() : list; // bawaan: terlama ke terbaru
+      return sendJson(res, 200, { total, items: ordered.slice(0, limit) });
     }
 
     // GET /accounts/{accountId}/role — perlu token valid (bearerAuth)
