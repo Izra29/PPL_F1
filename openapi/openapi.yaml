@@ -38,7 +38,7 @@ info:
     lain untuk memilih peserta rapat dan PIC. Non-admin hanya melihat akun
     active dengan field terbatas. Perubahan ini melonggarkan akses dan tidak
     mengubah bentuk respons untuk COO/CTO/Admin, sehingga non-breaking.
-  version: 0.6.0
+  version: 0.7.0
   contact:
     name: Kelompok F-1 (Kelas F)
     email: nauval@example.invalid
@@ -53,6 +53,8 @@ tags:
     description: Manajemen siklus hidup akun oleh COO/CTO/Admin (FTR-F1-03)
   - name: Identity
     description: Endpoint identitas dan peran pengguna, dikonsumsi modul lain (FTR-F1-06, FTR-F1-04)
+  - name: Audit
+    description: Jejak audit perubahan akun, hanya dibaca COO/CTO/Admin (v0.7.0)
 
 security:
   - bearerAuth: []
@@ -227,7 +229,26 @@ paths:
       operationId: createAccount
       tags: [Account]
       summary: Membuat akun baru untuk pegawai/tenaga ahli (API-F1-04 / FTR-F1-03)
-      description: Dipicu Admin setelah data pegawai/tenaga ahli terdaftar di F-2.
+      description: >-
+        Dipicu Admin setelah data pegawai/tenaga ahli terdaftar di F-2.
+        Sejak v0.7.0: roleCode harus salah satu dari 11 kode (selain itu 400
+        INVALID_ROLE_CODE); setiap pembuatan dicatat di jejak audit sebelum akun
+        dibuat (bila pencatatan gagal, akun tidak dibuat dan respons 500
+        AUDIT_WRITE_FAILED); header Idempotency-Key mencegah akun ganda saat
+        permintaan diulang (respons ulangan berheader Idempotent-Replay: true).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Kunci unik per percobaan; permintaan ulang dengan kunci sama tidak membuat akun baru.
+          schema:
+            type: string
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: ID korelasi dari pemanggil; bila kosong, server membuatnya. Selalu dikembalikan di header respons dan dicatat sebagai correlationId audit.
+          schema:
+            type: string
       requestBody:
         required: true
         content:
@@ -241,6 +262,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Account'
+        '400':
+          description: Field wajib kosong (REQUIRED_FIELD_MISSING) atau roleCode tidak dikenal (INVALID_ROLE_CODE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
           description: Username atau email sudah terdaftar.
           content:
@@ -253,12 +280,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '500':
+          description: Catatan audit gagal ditulis, perubahan dibatalkan (AUDIT_WRITE_FAILED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /accounts/{accountId}:
     put:
       operationId: updateAccountStatusOrRole
       tags: [Account]
       summary: Mengubah status (nonaktifkan/aktifkan) atau peran akun (API-F1-04 / FTR-F1-03)
+      description: >-
+        Sejak v0.7.0: status dan roleCode divalidasi (400 INVALID_STATUS atau
+        INVALID_ROLE_CODE), perubahan nyata dicatat di jejak audit dengan nilai
+        sebelum dan sesudah, dan permintaan yang tidak mengubah apa pun menghasilkan
+        200 tanpa catatan baru.
       parameters:
         - name: accountId
           in: path
@@ -280,6 +318,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Account'
+        '400':
+          description: status atau roleCode tidak dikenal (INVALID_STATUS, INVALID_ROLE_CODE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: accountId tidak ditemukan.
           content:
@@ -288,6 +332,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: Pemanggil bukan COO/CTO/Admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Catatan audit gagal ditulis, perubahan dibatalkan (AUDIT_WRITE_FAILED).
           content:
             application/json:
               schema:
@@ -385,6 +435,51 @@ paths:
                   $ref: '#/components/examples/AccountIdentityError'
         '404':
           description: accountId tidak dikenal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /audit/events:
+    get:
+      operationId: listAuditEvents
+      tags: [Audit]
+      summary: Membaca jejak audit perubahan akun (v0.7.0)
+      description: >-
+        Hanya COO/CTO/ADMIN. Catatan hanya bisa dibaca: metode lain pada path ini
+        (dan pada /audit/events/{id}) ditolak 405 AUDIT_IMMUTABLE untuk COO/CTO/ADMIN
+        dan 403 untuk peran lain. Catatan tersimpan di berkas dan tetap ada setelah
+        server dijalankan ulang. Urutan bawaan: terlama ke terbaru.
+      parameters:
+        - { name: objectId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: action, in: query, required: false, schema: { type: string, enum: [ACCOUNT_CREATED, ACCOUNT_CREATE, ACCOUNT_STATUS_CHANGED, ACCOUNT_ROLE_CHANGED, ACCOUNT_UPDATED, ACCOUNT_UPDATE] } }
+        - { name: outcome, in: query, required: false, schema: { type: string, enum: [SUCCESS, DENIED, REPLAYED] } }
+        - { name: actorId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: correlationId, in: query, required: false, schema: { type: string } }
+        - { name: order, in: query, required: false, schema: { type: string, enum: [asc, desc] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: Daftar peristiwa audit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEvent'
+        '401':
+          description: Token tidak ada atau tidak valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Pemanggil bukan COO/CTO/Admin.
           content:
             application/json:
               schema:
@@ -531,6 +626,31 @@ components:
           example: Chief Operating Officer
         status:
           $ref: '#/components/schemas/AccountStatus'
+
+    AuditEvent:
+      type: object
+      required: [eventId, sequence, timestamp, action, entityType, outcome, correlationId, service, serviceVersion]
+      properties:
+        eventId: { type: string, format: uuid }
+        sequence: { type: integer, description: "Nomor urut tambah-saja." }
+        timestamp: { type: string, format: date-time, description: "Waktu server, ISO 8601 UTC." }
+        actor:
+          type: object
+          nullable: true
+          properties:
+            accountId: { type: string, format: uuid }
+            roleCode: { $ref: '#/components/schemas/RoleCode' }
+        action: { type: string, example: ACCOUNT_STATUS_CHANGED }
+        entityType: { type: string, example: Account }
+        objectId: { type: string, format: uuid, nullable: true }
+        before: { type: object, nullable: true, description: "Nilai field relevan sebelum perubahan." }
+        after: { type: object, nullable: true, description: "Nilai field relevan sesudah perubahan." }
+        outcome: { type: string, enum: [SUCCESS, DENIED, REPLAYED] }
+        reason: { type: string, nullable: true, example: INSUFFICIENT_PERMISSION }
+        correlationId: { type: string, description: "Sama dengan header X-Request-Id pada respons permintaan terkait." }
+        idempotencyKey: { type: string, nullable: true }
+        service: { type: string, example: f1-identitas }
+        serviceVersion: { type: string, example: 0.7.0 }
 
     Error:
       type: object
