@@ -99,6 +99,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /auth/verify-token:
+    post:
+      operationId: verifyToken
+      tags: [Auth]
+      summary: Periksa Bearer JWT yang diterbitkan F-1 (dipakai layanan lain)
+      description: >-
+        Dipanggil middleware layanan konsumen untuk memutuskan 401. Token dikirim lewat header Authorization: Bearer.
+        Pemeriksaan hak akses (403) tetap dilakukan konsumen memakai roleCode dari respons.
+        Alias yang sama dilayani di /api/v1/auth/verify-token.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token valid dan belum kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid, accountId, roleCode, issuedAt, expiresAt]
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+                  accountId:
+                    type: string
+                    example: 01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1
+                  roleCode:
+                    type: string
+                    example: ADMIN
+                  issuedAt:
+                    type: string
+                    format: date-time
+                  expiresAt:
+                    type: string
+                    format: date-time
+        '401':
+          description: Token tidak ada, rusak, atau kedaluwarsa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /auth/forgot-password:
     post:
       operationId: requestPasswordReset

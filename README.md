@@ -288,3 +288,9 @@ Server demo F-1 versi ini sudah berjalan di hosting dan dapat dipakai kelompok l
 - Login: `POST {Base URL}/auth/login` dengan `{"emailOrUsername":"super.admin","password":"Password123!"}`, lalu pakai `accessToken` sebagai Bearer token.
 - Catatan: container gratis tidur setelah 15 menit tanpa request (request pertama bisa ~1 menit); data in-memory kembali ke seed saat tidur/restart.
 - Deploy ulang otomatis/manual dari branch `main`; kuota gratis terbatas, jadi pastikan kode final sebelum deploy.
+
+## Tambahan: verifikasi token untuk layanan lain
+
+`POST /auth/verify-token` (alias `POST /api/v1/auth/verify-token`) dengan header `Authorization: Bearer <JWT>`.
+200 `{valid, accountId, roleCode, issuedAt, expiresAt}`; 401 `INVALID_TOKEN` bila token tidak ada, rusak, atau kedaluwarsa.
+Keputusan 403 (hak akses) tetap diambil konsumen dari `roleCode`. Uji: `npm start`, lalu `npm run test:verify-token`.

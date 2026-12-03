@@ -111,11 +111,22 @@ const ACCOUNT_STATUSES = ['active', 'inactive', 'locked'];
 // ---------- Jejak audit (Minggu 9) ----------
 const SERVICE_NAME = 'f1-identitas';
 const SERVICE_VERSION = require('../package.json').version;
-const AUDIT_FILE = process.env.AUDIT_FILE || path.join(__dirname, '../data/audit-log.jsonl');
+let AUDIT_FILE = process.env.AUDIT_FILE || path.join(__dirname, '../data/audit-log.jsonl');
 // Hanya untuk pengujian terkendali: header X-Simulate-Audit-Failure aktif jika variabel ini 1.
 const FAULT_INJECTION = process.env.ENABLE_FAULT_INJECTION === '1';
 
-fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+// Pastikan folder audit bisa ditulis. Di hosting (mis. SnapDeploy) folder aplikasi /app sering read-only
+// (EACCES), jadi bila lokasi bawaan gagal dan AUDIT_FILE tidak diatur eksplisit, pakai folder sementara OS.
+// Bila AUDIT_FILE diatur eksplisit lalu gagal, server berhenti (konfigurasi salah harus terlihat).
+try {
+  fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+  fs.accessSync(path.dirname(AUDIT_FILE), fs.constants.W_OK);
+} catch (e) {
+  if (process.env.AUDIT_FILE) throw e;
+  AUDIT_FILE = path.join(require('os').tmpdir(), 'f1-identitas-audit-log.jsonl');
+  console.warn(`[audit] Folder bawaan tidak bisa ditulis (${e.code}); audit disimpan di ${AUDIT_FILE} (sementara).`);
+  fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
+}
 const auditEvents = fs.existsSync(AUDIT_FILE)
   ? fs.readFileSync(AUDIT_FILE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
   : [];
@@ -193,6 +204,21 @@ const server = http.createServer(async (req, res) => {
   };
 
   try {
+    // POST /auth/verify-token (alias /api/v1/auth/verify-token)
+    // Dipanggil layanan konsumen (middleware 401/403 mereka) untuk memeriksa Bearer JWT yang diterbitkan F-1.
+    if (req.method === 'POST' && (url.pathname === '/auth/verify-token' || url.pathname === '/api/v1/auth/verify-token')) {
+      const check = verifyToken(req);
+      if (!check.ok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: check.reason });
+      const p = check.payload;
+      return sendJson(res, 200, {
+        valid: true,
+        accountId: p.accountId,
+        roleCode: p.roleCode,
+        issuedAt: new Date(p.iat * 1000).toISOString(),
+        expiresAt: new Date(p.exp * 1000).toISOString(),
+      });
+    }
+
     // POST /auth/login
     if (req.method === 'POST' && url.pathname === '/auth/login') {
       const body = await readBody(req);
