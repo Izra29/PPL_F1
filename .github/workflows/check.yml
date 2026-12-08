@@ -25,3 +25,9 @@ jobs:
           npx --yes wait-on tcp:4010 --timeout 30000
           npm test
           kill $SERVER_PID
+
+      - name: Uji aturan bisnis dan jejak audit (Minggu 9)
+        run: npm run test:minggu9
+
+      - name: Uji integrasi identitas sebagai produsen (Minggu 10)
+        run: npm run test:minggu10

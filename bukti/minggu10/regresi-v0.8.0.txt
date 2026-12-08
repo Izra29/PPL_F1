@@ -1,0 +1,14 @@
+Regresi pada v0.8.0 -- Sabtu, 05 December 2026 pukul 14.14 WIB (UTC 2026-12-05T07:14:39Z); Node v22.23.5
+Tujuan: memastikan perubahan Minggu 10 (verifikasi ulang akun pada setiap token) tidak merusak uji sebelumnya.
+
+$ OUT=<folder sementara>/hasil-uji.txt node test/minggu9-bisnis-audit.js
+Ringkasan: total 15; lulus 15; gagal 0
+$ npm start; node test/verify-token.js
+[LULUS] token valid -> 200 (200 EMPLOYEE)
+[LULUS] alias /api/v1 -> 200 
+[LULUS] tanpa token -> 401 
+[LULUS] token rusak -> 401 
+[LULUS] token kedaluwarsa -> 401 
+Ringkasan: SEMUA LULUS
+$ npm start (server baru); node test/asesmen1-demo.js
+jumlah [LULUS]: 24

@@ -38,7 +38,9 @@ info:
     lain untuk memilih peserta rapat dan PIC. Non-admin hanya melihat akun
     active dengan field terbatas. Perubahan ini melonggarkan akses dan tidak
     mengubah bentuk respons untuk COO/CTO/Admin, sehingga non-breaking.
+
   version: 0.8.1
+
   contact:
     name: Kelompok F-1 (Kelas F)
     email: nauval@example.invalid

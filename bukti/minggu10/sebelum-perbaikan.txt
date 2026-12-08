@@ -1,0 +1,87 @@
+Uji integrasi F-1 Identitas sebagai produsen -- Minggu 10
+Label    : sebelum perbaikan (v0.7.0, token tidak dicek ulang terhadap akun)
+Server   : demo/local-server.v0.7.0.baseline.js (port 4112); versi package.json 0.8.0; berkas audit sementara
+Waktu uji: Sabtu, 05 Desember 2026 pukul 14.13.34 WIB (UTC 2026-12-05T07:13:34.829Z)
+Mode     : produsen F-1 = server demo NYATA; konsumen = SIMULASI (consumerCheck), bukan layanan kelompok lain; data fiktif
+
+[GAGAL] INT-01 (Alur berhasil) Token pegawai diverifikasi F-1; konsumen mendapat pelaku, employeeId, dan peran yang cocok dengan data identitas
+        langkah : login dwi.saputra (EMPLOYEE)
+        langkah : konsumen: POST /api/v1/auth/verify-token (X-Request-Id int01-mxa2takk)
+        langkah : konsumen: GET /identity/accounts/01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
+        harapan : 200 {valid, accountId, employeeId, roleCode EMPLOYEE, status active}; accountId dan employeeId sama dengan data identitas; X-Request-Id dikembalikan
+        ok      : verify-token 200
+        ok      : accountId 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
+        SALAH   : employeeId undefined
+        ok      : roleCode EMPLOYEE
+        SALAH   : status active pada respons verify-token
+        SALAH   : employeeId sama dengan GET /identity
+        ok      : X-Request-Id dikembalikan
+        ok      : keputusan konsumen: izinkan, pelaku 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
+        catatan : Konsumen adalah simulasi. Titik terakhir: F-1 menjawab; pencocokan dengan master SDM F-2 belum diuji (F-2 belum terhubung).
+
+[GAGAL] INT-02 (Gagal atau ditolak) Token tidak sah, akun tidak dikenal, dan peran tidak berhak ditolak tanpa mengubah data
+        langkah : verify-token tanpa token, token rusak, token kedaluwarsa
+        langkah : verify-token untuk token bertanda tangan sah tetapi accountId yang tidak ada
+        langkah : EMPLOYEE membaca /audit/events dan membuat akun ADMIN
+        langkah : GET /identity/accounts/{id tidak dikenal}
+        harapan : 401 INVALID_TOKEN untuk tiga token tidak sah dan akun yang tidak ada; 403 untuk peran tidak berhak; 404 ACCOUNT_NOT_FOUND untuk ID tidak dikenal; jumlah akun tetap
+        ok      : tanpa token 401 INVALID_TOKEN
+        ok      : token rusak 401
+        ok      : kedaluwarsa 401
+        SALAH   : akun tidak ada (token sah) 200; keputusan konsumen izinkan=true
+        ok      : EMPLOYEE baca audit 403
+        ok      : EMPLOYEE buat akun 403 INSUFFICIENT_PERMISSION
+        ok      : jumlah akun 8 -> 8
+        ok      : ID tidak dikenal 404 ACCOUNT_NOT_FOUND
+        catatan : Konsumen adalah simulasi: referensi pelaku tidak dibentuk bila F-1 menolak atau tidak mengenal ID.
+
+[GAGAL] INT-03 (Perubahan sumber (status)) Akun dinonaktifkan oleh admin: token lama yang belum kedaluwarsa tidak lagi diterima konsumen
+        langkah : konsumen verifikasi token account.manager (active)
+        langkah : admin PUT /accounts/01929b4a-d456-72aa-8c67-5f6a708192a3 {status inactive} (X-Request-Id int03a-mxa2takk)
+        langkah : konsumen verifikasi token yang SAMA
+        langkah : GET /identity/accounts/{id}
+        langkah : admin PUT {status active} (X-Request-Id int03b-mxa2takk)
+        langkah : konsumen verifikasi token yang sama lagi
+        langkah : baca audit objek tersebut
+        langkah : akun COO dinonaktifkan; token COO lama mencoba POST /accounts
+        harapan : sebelum 200; saat inactive 403 ACCOUNT_INACTIVE dan keputusan tolak; identitas menampilkan inactive; sesudah diaktifkan 200; audit memuat dua perubahan dengan correlationId sesuai X-Request-Id
+        ok      : sebelum 200
+        ok      : PUT inactive 200
+        SALAH   : saat inactive 200 ; keputusan konsumen izinkan=true
+        ok      : GET /identity menampilkan status inactive
+        ok      : PUT active 200
+        ok      : sesudah diaktifkan 200
+        ok      : audit: 2 peristiwa ACCOUNT_STATUS_CHANGED (active->inactive->active)
+        ok      : audit: correlationId sama dengan X-Request-Id
+        SALAH   : token COO dari akun inactive mencoba membuat akun: 201; jumlah akun 8 -> 9
+        catatan : Sebelum perbaikan (v0.7.0) verify-token dan endpoint F-1 lain hanya memeriksa tanda tangan dan masa berlaku token, sehingga akun nonaktif tetap dijawab 200 dan token COO nonaktif masih bisa membuat akun (lihat sebelum-perbaikan.txt).
+
+[GAGAL] INT-04 (Perubahan sumber (peran)) Peran akun diubah admin: konsumen menerima peran terkini, bukan peran saat token diterbitkan
+        langkah : admin PUT /accounts/01929b4a-d456-72aa-8c67-5f6a708192a3 {roleCode PM} (X-Request-Id int04-mxa2takk)
+        langkah : konsumen verifikasi token lama (diterbitkan saat AM)
+        langkah : admin mengembalikan ke AM; konsumen verifikasi lagi
+        langkah : baca audit
+        langkah : admin menurunkan COO ke EMPLOYEE; token COO lama mencoba POST /accounts; peran dikembalikan
+        harapan : verify-token menjawab 200 dengan roleCode PM setelah perubahan, lalu AM setelah dikembalikan; audit ACCOUNT_ROLE_CHANGED tercatat
+        ok      : PUT PM 200
+        SALAH   : peran yang dilihat konsumen setelah perubahan: AM
+        ok      : dikembalikan 200; peran terlihat AM
+        ok      : audit: 2 peristiwa ACCOUNT_ROLE_CHANGED (AM->PM->AM)
+        ok      : audit: correlationId peristiwa pertama sama dengan X-Request-Id
+        SALAH   : token COO lama setelah COO diturunkan ke EMPLOYEE mencoba POST /accounts: 201
+        catatan : Sebelum perbaikan (v0.7.0) endpoint F-1 lain memakai peran dari isi token sehingga token COO lama tetap bisa membuat akun (lihat sebelum-perbaikan.txt).
+
+[LULUS] INT-05 (Layanan mati / timeout) F-1 tidak dapat dihubungi: konsumen membatasi waktu tunggu dan menolak, tidak mengizinkan akses
+        langkah : server F-1 dimatikan
+        langkah : konsumen memanggil verify-token dengan batas waktu 3000 ms
+        harapan : konsumen menolak dengan 503 IDENTITY_SERVICE_UNAVAILABLE dalam 3000 ms; tidak pernah memberi izin
+        ok      : keputusan konsumen 503 IDENTITY_SERVICE_UNAVAILABLE
+        ok      : durasi 1 ms
+        ok      : akses tidak diizinkan
+        catatan : Penyebab teknis pada simulasi: connect ECONNREFUSED 127.0.0.1:4112. Perilaku 503 adalah aturan simulasi konsumen, bukan respons F-1.
+
+Ringkasan: total 5; lulus 1; gagal 4; skenario dengan produsen F-1 nyata 5; konsumen simulasi 5
+  GAGAL: INT-01
+  GAGAL: INT-02
+  GAGAL: INT-03
+  GAGAL: INT-04
