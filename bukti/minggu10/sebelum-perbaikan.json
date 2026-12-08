@@ -1,0 +1,33 @@
+{
+  "label": "sebelum perbaikan (v0.7.0, token tidak dicek ulang terhadap akun)",
+  "startedAt": "2026-12-05T07:13:34.829Z",
+  "total": 5,
+  "passed": 1,
+  "results": [
+    {
+      "id": "INT-01",
+      "kind": "Alur berhasil",
+      "ok": false
+    },
+    {
+      "id": "INT-02",
+      "kind": "Gagal atau ditolak",
+      "ok": false
+    },
+    {
+      "id": "INT-03",
+      "kind": "Perubahan sumber (status)",
+      "ok": false
+    },
+    {
+      "id": "INT-04",
+      "kind": "Perubahan sumber (peran)",
+      "ok": false
+    },
+    {
+      "id": "INT-05",
+      "kind": "Layanan mati / timeout",
+      "ok": true
+    }
+  ]
+}

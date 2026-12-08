@@ -1,0 +1,33 @@
+{
+  "label": "versi tugas (server saat ini)",
+  "startedAt": "2026-12-05T07:13:42.926Z",
+  "total": 5,
+  "passed": 5,
+  "results": [
+    {
+      "id": "INT-01",
+      "kind": "Alur berhasil",
+      "ok": true
+    },
+    {
+      "id": "INT-02",
+      "kind": "Gagal atau ditolak",
+      "ok": true
+    },
+    {
+      "id": "INT-03",
+      "kind": "Perubahan sumber (status)",
+      "ok": true
+    },
+    {
+      "id": "INT-04",
+      "kind": "Perubahan sumber (peran)",
+      "ok": true
+    },
+    {
+      "id": "INT-05",
+      "kind": "Layanan mati / timeout",
+      "ok": true
+    }
+  ]
+}
