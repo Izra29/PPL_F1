@@ -302,3 +302,8 @@ Keputusan 403 (hak akses) tetap diambil konsumen dari `roleCode`. Uji: `npm star
 - Semua endpoint F-1 memeriksa ulang akun pada setiap permintaan: token milik akun nonaktif/terkunci/tidak ada ditolak (401) dan peran yang dipakai adalah peran terkini.
 - Uji: `npm run test:minggu10` (INT-01 sampai INT-05; konsumen disimulasikan). Pembanding sebelum perbaikan: `SERVER_FILE=demo/local-server.v0.7.0.baseline.js OUT=<folder lain>/sebelum.txt node test/minggu10-integrasi-f1.js`.
 - Bukti: `bukti/minggu10/`. Keterbatasan: data akun di memori; berkas audit di hosting gratis sementara; konsumen nyata belum terhubung.
+
+## Update v0.8.1 (2026-12-07): akun uji tambahan untuk integrasi
+
+Ditambahkan 4 akun seed aktif yang dapat login (kata sandi demo sama dengan akun seed lain): `pm.uji` (PM), `ceo.uji` (CEO), `cto.uji` (CTO), `cfo.uji` (CFO).
+Akun `icha.aprilia` (PM) tetap `inactive` karena dipakai sebagai kasus uji aturan BR-02. Akun layanan `svc.f4` (EMPLOYEE, hak minimum) disediakan untuk F-4 agar tidak memakai `super.admin`. Seed sekarang berisi 13 akun; akun yang dibuat lewat `POST /accounts` belum dapat login (tidak ada kata sandi), jadi akun uji lintas kelompok harus ada di seed.
