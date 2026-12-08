@@ -70,11 +70,6 @@ const DEMO_NAMES = {
   'maelani.tw': 'Maelani (TW)',
   'amaliyah.tl': 'Amaliyah (TL)',
   'account.manager': 'Account Manager (Demo)',
-  'pm.uji': 'PM Uji (Demo)',
-  'ceo.uji': 'CEO Uji (Demo)',
-  'cto.uji': 'CTO Uji (Demo)',
-  'cfo.uji': 'CFO Uji (Demo)',
-  'svc.f4': 'Akun Layanan F-4 (Demo)',
 };
 
 // Password polos KHUSUS demo lokal ini (lihat catatan di atas) — bukan representasi keamanan asli.
@@ -87,11 +82,6 @@ const DEMO_PASSWORDS = {
   'maelani.tw': 'Password123!',
   'amaliyah.tl': 'Password123!',
   'account.manager': 'Password123!',
-  'pm.uji': 'Password123!',
-  'ceo.uji': 'Password123!',
-  'cto.uji': 'Password123!',
-  'cfo.uji': 'Password123!',
-  'svc.f4': 'Password123!',
 };
 
 // Penyimpanan di memori — hidup selama proses ini jalan
