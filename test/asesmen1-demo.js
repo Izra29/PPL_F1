@@ -99,5 +99,7 @@ async function login(u) { const r = await call('POST', '/auth/login', { body: { 
   show('U4.3', 'Token kedaluwarsa', 'GET /accounts/{id}/role (token expired)', exp, 401, /expired/.test(exp.json.message));
 
   console.log(`\nRingkasan: ${failed === 0 ? 'SEMUA LULUS' : failed + ' GAGAL'}`);
-  process.exit(failed ? 1 : 0);
+  // Jangan process.exit(): di Windows memotong koneksi fetch yang masih terbuka (UV_HANDLE_CLOSING).
+  // Kode keluar diset, lalu proses berhenti sendiri setelah koneksi ditutup.
+  process.exitCode = failed ? 1 : 0;
 })();

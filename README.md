@@ -294,6 +294,7 @@ Server demo F-1 versi ini sudah berjalan di hosting dan dapat dipakai kelompok l
 `POST /auth/verify-token` (alias `POST /api/v1/auth/verify-token`) dengan header `Authorization: Bearer <JWT>`.
 200 `{valid, accountId, roleCode, issuedAt, expiresAt}`; 401 `INVALID_TOKEN` bila token tidak ada, rusak, atau kedaluwarsa.
 Keputusan 403 (hak akses) tetap diambil konsumen dari `roleCode`. Uji: `npm start`, lalu `npm run test:verify-token`.
+ amaliyah
 
 ## Update (2026-12-05): integrasi identitas -- v0.8.0 (Minggu 10)
 
@@ -302,3 +303,4 @@ Keputusan 403 (hak akses) tetap diambil konsumen dari `roleCode`. Uji: `npm star
 - Semua endpoint F-1 memeriksa ulang akun pada setiap permintaan: token milik akun nonaktif/terkunci/tidak ada ditolak (401) dan peran yang dipakai adalah peran terkini.
 - Uji: `npm run test:minggu10` (INT-01 sampai INT-05; konsumen disimulasikan). Pembanding sebelum perbaikan: `SERVER_FILE=demo/local-server.v0.7.0.baseline.js OUT=<folder lain>/sebelum.txt node test/minggu10-integrasi-f1.js`.
 - Bukti: `bukti/minggu10/`. Keterbatasan: data akun di memori; berkas audit di hosting gratis sementara; konsumen nyata belum terhubung.
+ main

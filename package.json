@@ -1,6 +1,6 @@
 {
   "name": "f1-identitas-service",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "engines": {
     "node": ">=18"
   },
@@ -11,7 +11,9 @@
     "validate": "redocly lint openapi/openapi.yaml",
     "mock": "prism mock openapi/openapi.yaml -p 4010",
     "test": "node test/smoke-test.js",
-    "demo:asesmen": "node test/asesmen1-demo.js"
+    "demo:asesmen": "node test/asesmen1-demo.js",
+    "test:minggu9": "node test/minggu9-bisnis-audit.js",
+    "test:verify-token": "node test/verify-token.js"
   },
   "devDependencies": {
     "@redocly/cli": "^1.25.11",
