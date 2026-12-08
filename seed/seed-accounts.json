@@ -125,6 +125,56 @@
       "roleCode": "AM",
       "status": "active",
       "note": "Akun seed contoh role AM (Account Manager) -- v0.5.0."
+    },
+    {
+      "accountId": "01929b4a-e567-73bb-8c78-6a7b8c9d0e14",
+      "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a98",
+      "username": "pm.uji",
+      "email": "pm.uji@anaheimnimbus.co.id",
+      "passwordHash": "$2b$12$seedHashPMXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "roleCode": "PM",
+      "status": "active",
+      "note": "Akun uji PM aktif untuk integrasi antarkelompok -- v0.8.1."
+    },
+    {
+      "accountId": "01929b4a-f678-74cc-9d89-7b8c9d0e1f25",
+      "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a99",
+      "username": "ceo.uji",
+      "email": "ceo.uji@anaheimnimbus.co.id",
+      "passwordHash": "$2b$12$seedHashCEOXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "roleCode": "CEO",
+      "status": "active",
+      "note": "Akun uji CEO untuk integrasi antarkelompok -- v0.8.1."
+    },
+    {
+      "accountId": "01929b4a-0789-75dd-ae9a-8c9d0e1f2036",
+      "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a9a",
+      "username": "cto.uji",
+      "email": "cto.uji@anaheimnimbus.co.id",
+      "passwordHash": "$2b$12$seedHashCTOXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "roleCode": "CTO",
+      "status": "active",
+      "note": "Akun uji CTO untuk integrasi antarkelompok -- v0.8.1."
+    },
+    {
+      "accountId": "01929b4a-189a-76ee-bfab-9d0e1f203147",
+      "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a9b",
+      "username": "cfo.uji",
+      "email": "cfo.uji@anaheimnimbus.co.id",
+      "passwordHash": "$2b$12$seedHashCFOXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "roleCode": "CFO",
+      "status": "active",
+      "note": "Akun uji CFO (Kepala Finance) untuk integrasi antarkelompok -- v0.8.1."
+    },
+    {
+      "accountId": "01929b4a-29ab-7a0f-80bc-0e1f20314258",
+      "employeeId": "01929b4a-5f10-7a22-9d44-3c8f1b2e7a9c",
+      "username": "svc.f4",
+      "email": "svc.f4@anaheimnimbus.co.id",
+      "passwordHash": "$2b$12$seedHashSVCXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "roleCode": "EMPLOYEE",
+      "status": "active",
+      "note": "Akun layanan demo untuk F-4 (hak minimum: EMPLOYEE) -- v0.8.1."
     }
   ]
 }
