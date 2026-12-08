@@ -43,21 +43,21 @@ info:
     name: Kelompok F-1 (Kelas F)
     email: nauval@example.invalid
 servers:
-- url: https://api.anaheim-nimbus.internal/api/v1
+  - url: https://api.anaheim-nimbus.internal/api/v1
     description: Lingkungan pengembangan (mock), belum dideploy
 
 tags:
-- name: Auth
+  - name: Auth
     description: Login dan pemulihan password (FTR-F1-01 / FTR-F1-02)
-- name: Account
+  - name: Account
     description: Manajemen siklus hidup akun oleh COO/CTO/Admin (FTR-F1-03)
-- name: Identity
+  - name: Identity
     description: Endpoint identitas dan peran pengguna, dikonsumsi modul lain (FTR-F1-06, FTR-F1-04)
-- name: Audit
+  - name: Audit
     description: Jejak audit perubahan akun, hanya dibaca COO/CTO/Admin (v0.7.0)
 
 security:
-- bearerAuth: []
+  - bearerAuth: []
 
 paths:
   /auth/login:
@@ -109,7 +109,7 @@ paths:
         Pemeriksaan hak akses (403) tetap dilakukan konsumen memakai roleCode dari respons.
         Alias yang sama dilayani di /api/v1/auth/verify-token.
       security:
-- bearerAuth: []
+        - bearerAuth: []
       responses:
         '200':
           description: Token valid, belum kedaluwarsa, dan akun masih active. Nilai diambil dari akun terkini.
@@ -251,13 +251,13 @@ paths:
         UserIdentity; tanpa username dan email), dan parameter status
         diabaikan.
       parameters:
-- name: status
+        - name: status
           in: query
           required: false
           description: Hanya berlaku untuk COO/CTO/ADMIN.
           schema:
             $ref: '#/components/schemas/AccountStatus'
-- name: search
+        - name: search
           in: query
           required: false
           description: Mencari berdasarkan nama, username, atau email.
@@ -272,8 +272,8 @@ paths:
                 type: array
                 items:
                   oneOf:
-- $ref: '#/components/schemas/Account'
-- $ref: '#/components/schemas/UserIdentity'
+                    - $ref: '#/components/schemas/Account'
+                    - $ref: '#/components/schemas/UserIdentity'
         '401':
           description: Token tidak ada atau tidak valid.
           content:
@@ -292,13 +292,13 @@ paths:
         AUDIT_WRITE_FAILED); header Idempotency-Key mencegah akun ganda saat
         permintaan diulang (respons ulangan berheader Idempotent-Replay: true).
       parameters:
-- name: Idempotency-Key
+        - name: Idempotency-Key
           in: header
           required: false
           description: Kunci unik per percobaan; permintaan ulang dengan kunci sama tidak membuat akun baru.
           schema:
             type: string
-- name: X-Request-Id
+        - name: X-Request-Id
           in: header
           required: false
           description: ID korelasi dari pemanggil; bila kosong, server membuatnya. Selalu dikembalikan di header respons dan dicatat sebagai correlationId audit.
@@ -353,7 +353,7 @@ paths:
         sebelum dan sesudah, dan permintaan yang tidak mengubah apa pun menghasilkan
         200 tanpa catatan baru.
       parameters:
-- name: accountId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -408,7 +408,7 @@ paths:
         hak akses per request; service-to-service, memakai token milik
         layanan pemanggil.
       parameters:
-- name: accountId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -456,7 +456,7 @@ paths:
         dirinya sendiri, maupun service-to-service oleh backend modul
         lain untuk accountId pengguna lain.
       parameters:
-- name: accountId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -506,13 +506,13 @@ paths:
         dan 403 untuk peran lain. Catatan tersimpan di berkas dan tetap ada setelah
         server dijalankan ulang. Urutan bawaan: terlama ke terbaru.
       parameters:
-- { name: objectId, in: query, required: false, schema: { type: string, format: uuid } }
-- { name: action, in: query, required: false, schema: { type: string, enum: [ACCOUNT_CREATED, ACCOUNT_CREATE, ACCOUNT_STATUS_CHANGED, ACCOUNT_ROLE_CHANGED, ACCOUNT_UPDATED, ACCOUNT_UPDATE] } }
-- { name: outcome, in: query, required: false, schema: { type: string, enum: [SUCCESS, DENIED, REPLAYED] } }
-- { name: actorId, in: query, required: false, schema: { type: string, format: uuid } }
-- { name: correlationId, in: query, required: false, schema: { type: string } }
-- { name: order, in: query, required: false, schema: { type: string, enum: [asc, desc] } }
-- { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: objectId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: action, in: query, required: false, schema: { type: string, enum: [ACCOUNT_CREATED, ACCOUNT_CREATE, ACCOUNT_STATUS_CHANGED, ACCOUNT_ROLE_CHANGED, ACCOUNT_UPDATED, ACCOUNT_UPDATE] } }
+        - { name: outcome, in: query, required: false, schema: { type: string, enum: [SUCCESS, DENIED, REPLAYED] } }
+        - { name: actorId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: correlationId, in: query, required: false, schema: { type: string } }
+        - { name: order, in: query, required: false, schema: { type: string, enum: [asc, desc] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:
         '200':
           description: Daftar peristiwa audit.
