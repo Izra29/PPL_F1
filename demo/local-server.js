@@ -31,6 +31,8 @@
 // role dengan token valid (non-admin hanya melihat akun active dengan field terbatas),
 // atas permintaan kelompok lain untuk memilih peserta rapat dan PIC.
 //
+// Update v0.8.0 (2026-12-05, Minggu 10): POST /auth/verify-token membaca akun terkini (status, peran, employeeId);
+//  akun nonaktif/terkunci -> 403, akun tidak ada -> 401. Semua endpoint kini memeriksa ulang akun dan memakai peran terkini.
 // Update v0.7.0 (2026-11-30, Minggu 9): jejak audit dan validasi aturan bisnis.
 //  - Setiap pembuatan akun dan perubahan status/peran dicatat ke berkas audit
 //    (JSON Lines, hanya ditambah) yang TETAP ADA setelah server dijalankan ulang.
@@ -172,12 +174,18 @@ function verifyToken(req) {
   const header = req.headers['authorization'] || '';
   const [scheme, token] = header.split(' ');
   if (scheme !== 'Bearer' || !token) return { ok: false, reason: 'Token tidak ada.' };
+  let payload;
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    return { ok: true, payload };
+    payload = jwt.verify(token, JWT_SECRET);
   } catch (e) {
     return { ok: false, reason: `Token tidak valid: ${e.message}` };
   }
+  // v0.8.0: akun dicek ulang pada setiap permintaan. Token milik akun yang sudah tidak ada atau tidak active
+  // ditolak, dan roleCode memakai peran TERKINI akun (bukan peran saat token diterbitkan).
+  const acc = accountStore.find(a => a.accountId === payload.accountId);
+  if (!acc) return { ok: false, reason: 'Akun untuk token ini tidak ditemukan.' };
+  if (acc.status !== 'active') return { ok: false, reason: `Akun ${acc.status}; token tidak berlaku.` };
+  return { ok: true, payload: { ...payload, roleCode: acc.roleCode } };
 }
 
 function readBody(req) {
@@ -207,13 +215,23 @@ const server = http.createServer(async (req, res) => {
     // POST /auth/verify-token (alias /api/v1/auth/verify-token)
     // Dipanggil layanan konsumen (middleware 401/403 mereka) untuk memeriksa Bearer JWT yang diterbitkan F-1.
     if (req.method === 'POST' && (url.pathname === '/auth/verify-token' || url.pathname === '/api/v1/auth/verify-token')) {
-      const check = verifyToken(req);
-      if (!check.ok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: check.reason });
-      const p = check.payload;
+      const header = req.headers['authorization'] || '';
+      const [scheme, tok] = header.split(' ');
+      if (scheme !== 'Bearer' || !tok) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: 'Token tidak ada.' });
+      let p;
+      try { p = jwt.verify(tok, JWT_SECRET); } catch (e) { return sendJson(res, 401, { code: 'INVALID_TOKEN', message: `Token tidak valid: ${e.message}` }); }
+      // v0.8.0 (Minggu 10): data diambil dari akun TERKINI, bukan dari isi token. Token yang masih berlaku
+      // tetapi akunnya sudah dinonaktifkan/dikunci/dihapus atau perannya berubah tidak boleh dianggap benar.
+      const acc = accountStore.find(a => a.accountId === p.accountId);
+      if (!acc) return sendJson(res, 401, { code: 'INVALID_TOKEN', message: 'Akun untuk token ini tidak ditemukan.' });
+      if (acc.status === 'locked') return sendJson(res, 403, { code: 'ACCOUNT_LOCKED', message: 'Akun terkunci.' });
+      if (acc.status !== 'active') return sendJson(res, 403, { code: 'ACCOUNT_INACTIVE', message: 'Akun nonaktif.' });
       return sendJson(res, 200, {
         valid: true,
-        accountId: p.accountId,
-        roleCode: p.roleCode,
+        accountId: acc.accountId,
+        employeeId: acc.employeeId,
+        roleCode: acc.roleCode,
+        status: acc.status,
         issuedAt: new Date(p.iat * 1000).toISOString(),
         expiresAt: new Date(p.exp * 1000).toISOString(),
       });
