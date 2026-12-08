@@ -1,0 +1,14 @@
+Bukti penutupan proses bersih (tindak lanjut review UTS F1: 'runner Windows bermasalah saat menutup proses')
+Waktu: Selasa, 01 December 2026 pukul 21.49 WIB (UTC 2026-12-01T14:49:30Z); Node v22.23.5; sistem: Linux
+Perubahan: test/asesmen1-demo.js dan test/minggu9-bisnis-audit.js tidak lagi memakai process.exit();
+kode keluar diset lewat process.exitCode dan koneksi keep-alive ditutup, sehingga proses berhenti sendiri.
+
+$ node test/minggu9-bisnis-audit.js
+Ringkasan: total 15; lulus 15; gagal 0
+kode keluar: 0   (tidak ada pesan 'Assertion failed')
+
+$ npm start   (terminal lain)   lalu   node test/asesmen1-demo.js
+Ringkasan: SEMUA LULUS
+kode keluar: 0   (tidak ada pesan 'Assertion failed')
+
+Catatan: pengujian ini dijalankan di Linux. Verifikasi di Windows PowerShell: jalankan 'npm run test:minggu9; echo $LASTEXITCODE' dan tempel hasilnya/tangkapan layar di sini.

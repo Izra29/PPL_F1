@@ -222,6 +222,31 @@ sekarang bisa dibuka **semua role dengan token valid**, tidak hanya admin.
 Perubahan ini melonggarkan akses sehingga **tidak memecah kompatibilitas**. Catatan:
 sebelum v0.6.0, `GET /accounts` ada di kontrak tetapi belum diimplementasikan di demo server.
 
+## Update (2026-11-30): aturan bisnis dan jejak audit -- v0.7.0 (Minggu 9)
+
+Perubahan ini menindaklanjuti temuan saat menyiapkan uji aturan bisnis: server menerima
+`roleCode` apa pun (mis. `SUPERUSER`) dan `status` apa pun, serta belum ada catatan audit.
+
+| Perubahan | Keterangan |
+| --- | --- |
+| Validasi | `roleCode` harus salah satu dari 11 kode (`400 INVALID_ROLE_CODE`); `status` harus `active`/`inactive`/`locked` (`400 INVALID_STATUS`). |
+| Jejak audit | Pembuatan akun dan perubahan status/peran dicatat ke berkas JSON Lines (`AUDIT_FILE`, bawaan `data/audit-log.jsonl`) berisi eventId, waktu server (ISO 8601 UTC), aktor, aksi, objek, nilai sebelum/sesudah, hasil, correlationId, nama dan versi layanan. Berkas tetap ada setelah server dijalankan ulang. |
+| Baca audit | `GET /audit/events` hanya untuk COO/CTO/ADMIN (filter `objectId`, `action`, `outcome`, `actorId`, `correlationId`, `order`, `limit`). Ubah/hapus: `405 AUDIT_IMMUTABLE` (ADMIN) atau `403` (peran lain). |
+| Konsistensi | Audit ditulis lebih dulu; bila gagal, perubahan dibatalkan dengan `500 AUDIT_WRITE_FAILED`. |
+| Permintaan diulang | `Idempotency-Key` pada `POST /accounts`: ulangan tidak membuat akun ganda (header `Idempotent-Replay: true`, audit `REPLAYED`). |
+| Korelasi | `X-Request-Id` dikembalikan di setiap respons dan dicatat sebagai `correlationId`. |
+
+Penolakan (403/400/409 pada POST/PUT akun) dicatat dengan hasil `DENIED`, tanpa nilai sebelum/sesudah.
+Perubahan bersifat tambahan kecuali validasi baru yang menolak nilai yang dulu diterima.
+
+Menjalankan uji: `npm run test:minggu9` (menyalakan server sendiri di port 4110 dengan berkas audit sementara;
+hasil ke `bukti/minggu9/hasil-uji.txt`). Bukti "sebelum perbaikan" dibuat dengan
+`SERVER_FILE=demo/local-server.v0.6.0.baseline.js ONLY_TC=1 OUT=bukti/minggu9/sebelum-perbaikan.txt node test/minggu9-bisnis-audit.js`.
+
+Keterbatasan: data akun masih di memori (hilang saat restart), hanya audit yang tersimpan di berkas; di hosting dengan
+disk sementara (SnapDeploy gratis) berkas audit ikut hilang saat container dibuat ulang; kunci idempotensi di memori;
+simulasi kegagalan audit memakai header uji `X-Simulate-Audit-Failure` yang hanya aktif bila `ENABLE_FAULT_INJECTION=1`.
+
 ## Demo asesmen pertama (pertemuan 7): menjalankan dan mengulang
 
 Prasyarat: Node.js 18+. Versi yang dinilai: lihat commit/tag yang dicantumkan di laporan Asesmen 1.
@@ -253,3 +278,19 @@ Server demo siap di-host di layanan Node mana pun (mis. Render, Railway). Pengat
 
 Catatan: data in-memory (hilang saat server restart/tidur); semua password akun seed adalah
 data demo `Password123!`. Jangan dipakai sebagai layanan produksi.
+
+## Server yang sudah di-deploy (SnapDeploy)
+
+Server demo F-1 versi ini sudah berjalan di hosting dan dapat dipakai kelompok lain untuk uji integrasi:
+
+- Base URL: `https://ppl-f-13948.containers.snapdeploy.app`
+- Pengaturan di SnapDeploy: start command `npm start`, environment variable `PORT=3000`, `JWT_SECRET` sama dengan yang disepakati.
+- Login: `POST {Base URL}/auth/login` dengan `{"emailOrUsername":"super.admin","password":"Password123!"}`, lalu pakai `accessToken` sebagai Bearer token.
+- Catatan: container gratis tidur setelah 15 menit tanpa request (request pertama bisa ~1 menit); data in-memory kembali ke seed saat tidur/restart.
+- Deploy ulang otomatis/manual dari branch `main`; kuota gratis terbatas, jadi pastikan kode final sebelum deploy.
+
+## Tambahan: verifikasi token untuk layanan lain
+
+`POST /auth/verify-token` (alias `POST /api/v1/auth/verify-token`) dengan header `Authorization: Bearer <JWT>`.
+200 `{valid, accountId, roleCode, issuedAt, expiresAt}`; 401 `INVALID_TOKEN` bila token tidak ada, rusak, atau kedaluwarsa.
+Keputusan 403 (hak akses) tetap diambil konsumen dari `roleCode`. Uji: `npm start`, lalu `npm run test:verify-token`.
