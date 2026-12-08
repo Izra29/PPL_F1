@@ -38,7 +38,7 @@ info:
     lain untuk memilih peserta rapat dan PIC. Non-admin hanya melihat akun
     active dengan field terbatas. Perubahan ini melonggarkan akses dan tidak
     mengubah bentuk respons untuk COO/CTO/Admin, sehingga non-breaking.
-  version: 0.7.0
+  version: 0.8.0
   contact:
     name: Kelompok F-1 (Kelas F)
     email: nauval@example.invalid
@@ -112,22 +112,29 @@ paths:
         - bearerAuth: []
       responses:
         '200':
-          description: Token valid dan belum kedaluwarsa.
+          description: Token valid, belum kedaluwarsa, dan akun masih active. Nilai diambil dari akun terkini.
           content:
             application/json:
               schema:
                 type: object
-                required: [valid, accountId, roleCode, issuedAt, expiresAt]
+                required: [valid, accountId, employeeId, roleCode, status, issuedAt, expiresAt]
                 properties:
                   valid:
                     type: boolean
                     example: true
                   accountId:
                     type: string
-                    example: 01929b4a-6e2a-7b3f-8c71-0ab4e3d9f2a1
+                    example: 01929b4a-83a1-7d55-8b12-9f7c2e4a6b10
+                  employeeId:
+                    type: string
+                    description: ID pegawai pemilik akun (rujukan ke master SDM F-2).
                   roleCode:
                     type: string
-                    example: ADMIN
+                    description: Peran akun saat ini, bukan peran saat token diterbitkan.
+                    example: EMPLOYEE
+                  status:
+                    type: string
+                    enum: [active]
                   issuedAt:
                     type: string
                     format: date-time
@@ -135,7 +142,13 @@ paths:
                     type: string
                     format: date-time
         '401':
-          description: Token tidak ada, rusak, atau kedaluwarsa.
+          description: Token tidak ada, rusak, kedaluwarsa, atau akunnya sudah tidak ada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Token sah tetapi akun inactive (ACCOUNT_INACTIVE) atau locked (ACCOUNT_LOCKED).
           content:
             application/json:
               schema:
