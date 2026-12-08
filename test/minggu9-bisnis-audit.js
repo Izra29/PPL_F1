@@ -445,18 +445,9 @@ async function main() {
     fs.copyFileSync(AUDIT_FILE, OUT.replace(/hasil-uji\.txt$/, "audit-log-contoh.jsonl").replace(/\.txt$/, ".jsonl"));
   }
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  HEAD;
-  process.exit(total === passed ? 0 : 1);
+  http.globalAgent.destroy(); // tutup koneksi keep-alive agar proses berhenti bersih di Windows
+  process.exitCode = total === passed ? 0 : 1;
 }
-
-main().catch(async (e) => {
-  console.error("Uji berhenti:", e.message);
-  await stopServer();
-  process.exit(2);
-});
-
-http.globalAgent.destroy(); // tutup koneksi keep-alive agar proses berhenti bersih di Windows
-process.exitCode = total === passed ? 0 : 1;
 
 main().catch(async (e) => {
   console.error("Uji berhenti:", e.message);
