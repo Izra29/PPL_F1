@@ -10,7 +10,7 @@ ada di [`openapi/README.md`](openapi/README.md). Berkas ini menjelaskan
 cara menjalankan repo-nya.
 
 ## Isi folder
-
+5h  
 ```
 f1-identitas-service/
 ├── .env.example                 # Konfigurasi contoh — salin jadi .env

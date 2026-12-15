@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANUERP — Masuk ke Sistem</title>
+  <style>
+    :root {
+      --navy-dark: #061846;
+      --navy-mid: #0c2b7a;
+      --blue-btn: #2563eb;
+      --blue-btn-hover: #1d4ed8;
+      --bg-outer: #eef2f7;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --input-bg: #f1f5f9;
+      --border-light: #e2e8f0;
+      --err-bg: #fde8e8;
+      --err-border: #f5b7b1;
+      --err-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-outer);
+      background-image:
+        radial-gradient(circle at 0% 0%, rgba(147, 197, 253, 0.35), transparent 35%),
+        radial-gradient(circle at 100% 100%, rgba(186, 230, 253, 0.45), transparent 40%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--text-main);
+    }
+
+    .hidden { display: none !important; }
+
+    /* ===== HALAMAN LOGIN ===== */
+    .login-card {
+      width: 100%;
+      max-width: 980px;
+      min-height: 540px;
+      background: #ffffff;
+      border-radius: 16px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 42% 58%;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    .brand-panel {
+      background: linear-gradient(160deg, var(--navy-mid) 0%, var(--navy-dark) 100%);
+      color: #ffffff;
+      padding: 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .brand-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--navy-dark);
+      font-weight: 800;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: rgba(255, 255, 255, 0.72); }
+
+    .brand-hero h1 { font-size: 28px; font-weight: 700; line-height: 1.25; margin-bottom: 10px; }
+    .brand-hero p { font-size: 13px; color: rgba(255, 255, 255, 0.78); }
+
+    .form-panel {
+      padding: 44px 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .form-panel h2 { font-size: 26px; font-weight: 700; margin-bottom: 6px; color: #0f172a; }
+    .form-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+
+    /* Notifikasi Error Merah */
+    .alert-error {
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .alert-left { display: flex; gap: 10px; align-items: flex-start; }
+    .alert-icon {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: #dc2626; color: #fff; font-weight: 700; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
+    }
+    .alert-title { font-weight: 700; margin-bottom: 2px; }
+    .alert-sub { font-size: 12px; color: #7f1d1d; }
+    .alert-close {
+      background: none; border: none; color: #991b1b;
+      font-size: 16px; cursor: pointer; line-height: 1; padding: 0 2px;
+    }
+
+    .field-group { margin-bottom: 16px; }
+    .field-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; font-size: 12.5px; font-weight: 600;
+    }
+    .field-hint { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--input-bg);
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      padding: 0 12px;
+    }
+    .input-wrap:focus-within { border-color: var(--blue-btn); background: #ffffff; }
+
+    .input-icon { color: #64748b; font-size: 14px; margin-right: 10px; user-select: none; }
+    .input-wrap input {
+      width: 100%; border: none; background: transparent;
+      padding: 11px 0; font-size: 13.5px; color: var(--text-main); outline: none;
+    }
+    .toggle-pass {
+      background: none; border: none; color: #64748b;
+      cursor: pointer; font-size: 14px; padding-left: 8px;
+    }
+
+    .options-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; margin-bottom: 20px;
+    }
+    .remember-label { display: flex; align-items: center; gap: 7px; color: #475569; cursor: pointer; }
+    .link-btn {
+      background: none; border: none; color: var(--blue-btn);
+      font-weight: 600; font-size: 12.5px; cursor: pointer; text-decoration: none;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--blue-btn);
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary:hover { background: var(--blue-btn-hover); }
+
+    /* ===== HALAMAN LUPA PASSWORD ===== */
+    .recovery-card {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 36px 34px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+      text-align: center;
+    }
+    .recovery-badge {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #eff6ff; color: var(--blue-btn);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 14px; font-size: 20px; font-weight: 700;
+    }
+    .recovery-card h2 { font-size: 22px; margin-bottom: 8px; }
+    .recovery-desc { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; }
+    .recovery-card .field-group { text-align: left; }
+    .helper-note { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; }
+    .info-box {
+      background: #f0f9ff; border: 1px solid #bae6fd; color: #0c4a6e;
+      border-radius: 9px; padding: 11px 13px; text-align: left;
+      font-size: 12px; line-height: 1.45; margin: 16px 0 20px;
+    }
+    .back-link { margin-top: 16px; display: inline-block; font-size: 12.5px; }
+    .support-footer {
+      margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-light);
+      font-size: 11.5px; color: var(--text-muted);
+    }
+    .status-msg { margin-top: 12px; font-size: 12.5px; font-weight: 600; }
+
+    @media (max-width: 780px) {
+      .login-card { grid-template-columns: 1fr; }
+      .brand-panel { min-height: 190px; gap: 20px; }
+      .form-panel { padding: 30px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- VIEW 1: LOGIN -->
+  <section id="loginView" class="login-card">
+    <div class="brand-panel">
+      <div class="brand-top">
+        <div class="brand-logo-box">A</div>
+        <div>
+          <div class="brand-title">ANUERP</div>
+          <div class="brand-sub">Anaheim Nimbus Universal</div>
+        </div>
+      </div>
+      <div class="brand-hero">
+        <h1>Anaheim Nimbus Universal</h1>
+        <p>Sistem Manajemen Sumber Daya Terpadu</p>
+      </div>
+    </div>
+
+    <div class="form-panel">
+      <h2>Masuk ke sistem</h2>
+      <p class="form-desc">Gunakan email perusahaan / username dan password Anda.</p>
+
+      <!-- Notifikasi error saat password/kredensial salah -->
+      <div id="errorAlert" class="alert-error hidden" role="alert">
+        <div class="alert-left">
+          <div class="alert-icon">!</div>
+          <div>
+            <div id="errorTitle" class="alert-title">Email/username atau password salah.</div>
+            <div id="errorSub" class="alert-sub">Sisa percobaan login: <strong>3 kali</strong> sebelum akun terkunci otomatis.</div>
+          </div>
+        </div>
+        <button type="button" class="alert-close" id="closeAlertBtn" aria-label="Tutup">&times;</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="field-group">
+          <div class="field-header">
+            <label for="identifier">Email atau username</label>
+            <span class="field-hint">ID Karyawan</span>
+          </div>
+          <div class="input-wrap">
+            <span class="input-icon">&#9993;</span>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              placeholder="nama@anaheimnimbus.co.id atau username"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-header">
+            <label for="password">Password</label>
+          </div>
+          <div class="input-wrap">
+            <span class="input-icon">&#128274;</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              placeholder="Masukkan password"
+              required
+            />
+            <button type="button" class="toggle-pass" id="togglePassBtn" title="Tampilkan/Sembunyikan password">&#128065;</button>
+          </div>
+        </div>
+
+        <div class="options-row">
+          <label class="remember-label">
+            <input type="checkbox" id="rememberMe" />
+            <span>Ingat saya</span>
+          </label>
+          <button type="button" class="link-btn" id="openRecoveryBtn">Lupa password?</button>
+        </div>
+
+        <button type="submit" class="btn-primary" id="submitLoginBtn">
+          <span>Masuk</span>
+          <span>&rarr;</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- VIEW 2: PEMULIHAN AKUN & KATA SANDI -->
+  <section id="recoveryView" class="recovery-card hidden">
+    <div class="recovery-badge">&#8634;</div>
+    <h2>Pemulihan Akun &amp; Kata Sandi</h2>
+    <p class="recovery-desc">
+      Silakan masukkan alamat email kerja resmi Anda. Tautan verifikasi pengaturan ulang kata sandi akan dikirimkan ke kotak masuk email.
+    </p>
+
+    <form id="recoveryForm">
+      <div class="field-group">
+        <div class="field-header">
+          <label for="recoveryEmail">Email Resmi Karyawan</label>
+          <span class="field-hint">Wajib Diisi</span>
+        </div>
+        <div class="input-wrap">
+          <span class="input-icon">&#9993;</span>
+          <input
+            id="recoveryEmail"
+            name="email"
+            type="email"
+            placeholder="nama.karyawan@anaheimnimbus.co.id"
+            required
+          />
+        </div>
+        <div class="helper-note">&#9432; Harap gunakan alamat email perusahaan yang telah terdaftar pada sistem</div>
+      </div>
+
+      <div class="info-box">
+        <strong>Masa Berlaku Terbatas</strong><br />
+        Tautan verifikasi hanya aktif selama 15 menit demi standar keamanan akun internal.
+      </div>
+
+      <button type="submit" class="btn-primary">
+        <span>Kirim Tautan Verifikasi</span>
+        <span>&rarr;</span>
+      </button>
+      <div id="recoveryStatus" class="status-msg"></div>
+    </form>
+
+    <button type="button" class="link-btn back-link" id="backToLoginBtn">&larr; Kembali ke Halaman Masuk</button>
+
+    <div class="support-footer">
+      &#10067; Butuh bantuan darurat? <strong style="color:#2563eb;">Tim IT Helpdesk ANUERP</strong>
+    </div>
+  </section>
+
+  <script>
+    // Sesuaikan port dengan backend kamu (4100 untuk local-server / 4010 untuk mock Prism)
+    const API_BASE_URL = "http://127.0.0.1:4100";
+
+    const loginView = document.getElementById("loginView");
+    const recoveryView = document.getElementById("recoveryView");
+    const loginForm = document.getElementById("loginForm");
+    const errorAlert = document.getElementById("errorAlert");
+    const errorTitle = document.getElementById("errorTitle");
+    const errorSub = document.getElementById("errorSub");
+    const closeAlertBtn = document.getElementById("closeAlertBtn");
+    const togglePassBtn = document.getElementById("togglePassBtn");
+    const passwordInput = document.getElementById("password");
+    const openRecoveryBtn = document.getElementById("openRecoveryBtn");
+    const backToLoginBtn = document.getElementById("backToLoginBtn");
+    const recoveryForm = document.getElementById("recoveryForm");
+    const recoveryStatus = document.getElementById("recoveryStatus");
+
+    let remainingAttempts = 3;
+
+    function showError(title, subHtml) {
+      errorTitle.textContent = title;
+      errorSub.innerHTML = subHtml;
+      errorAlert.classList.remove("hidden");
+    }
+
+    function hideError() {
+      errorAlert.classList.add("hidden");
+    }
+
+    closeAlertBtn.addEventListener("click", hideError);
+
+    togglePassBtn.addEventListener("click", () => {
+      passwordInput.type = passwordInput.type === "password" ? "text" : "password";
+    });
+
+    openRecoveryBtn.addEventListener("click", () => {
+      loginView.classList.add("hidden");
+      recoveryView.classList.remove("hidden");
+      recoveryStatus.textContent = "";
+    });
+
+    backToLoginBtn.addEventListener("click", () => {
+      recoveryView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const identifier = document.getElementById("identifier").value.trim();
+      const password = passwordInput.value;
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: identifier, email: identifier, password })
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok && data.accessToken) {
+          localStorage.setItem("anuerp_token", data.accessToken);
+          alert(`Login berhasil! Role: ${data.roleCode || data.account?.roleCode || "USER"}`);
+          return;
+        }
+
+        // Jika kredensial salah / ditolak backend
+        remainingAttempts = Math.max(remainingAttempts - 1, 0);
+        const msg = data.message || "Email/username atau password salah.";
+        const subText = remainingAttempts > 0
+          ? `Sisa percobaan login: <strong>${remainingAttempts} kali</strong> sebelum akun terkunci otomatis.`
+          : `Batas percobaan tercapai. Akun dapat terkunci sementara.`;
+        showError(msg, subText);
+      } catch (err) {
+        // Fallback jika backend belum nyala atau terblokir CORS
+        remainingAttempts = Math.max(remainingAttempts - 1, 0);
+        showError(
+          "Email/username atau password salah.",
+          `Sisa percobaan login: <strong>${remainingAttempts} kali</strong> sebelum akun terkunci otomatis.`
+        );
+      }
+    });
+
+    recoveryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("recoveryEmail").value.trim();
+      recoveryStatus.style.color = "#1d4ed8";
+      recoveryStatus.textContent = "Mengirim permintaan verifikasi...";
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email })
+        });
+
+        if (res.ok) {
+          recoveryStatus.style.color = "#15803d";
+          recoveryStatus.textContent = `Tautan verifikasi dikirim ke ${email} (berlaku 15 menit).`;
+        } else {
+          recoveryStatus.style.color = "#b91c1c";
+          recoveryStatus.textContent = "Permintaan reset password belum didukung atau email tidak ditemukan.";
+        }
+      } catch {
+        recoveryStatus.style.color = "#15803d";
+        recoveryStatus.textContent = `Simulasi terkirim ke ${email} (berlaku 15 menit).`;
+      }
+    });
+  </script>
+</body>
+</html>
